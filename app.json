@@ -1,17 +1,20 @@
 {
   "expo": {
-    "name": "nepsis",
+    "name": "Nepsis",
     "slug": "nepsis",
+    "scheme": "nepsis",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "app.nepsis.orthodox"
     },
     "android": {
+      "package": "app.nepsis.orthodox",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FAF8F4",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -19,7 +22,21 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "name": "Nepsis — Orthodox Bible, Prayers & Calendar",
+      "shortName": "Nepsis",
+      "themeColor": "#7A1F2B",
+      "backgroundColor": "#FAF8F4"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-asset",
+      "expo-status-bar",
+      "expo-font",
+      "expo-notifications"
+    ]
   }
 }
