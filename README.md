@@ -1,49 +1,50 @@
 # Nepsis
 
-A free, offline-first Orthodox Christian mobile and web app built with Expo, React Native, TypeScript, and bundled SQLite. No backend, no accounts, no subscriptions, and no tracking.
+A free, offline-first Orthodox Christian app for Android and the web, built with Expo, React Native, TypeScript, and a bundled SQLite library. No backend, no accounts, no subscriptions, and no tracking.
 
 ## Screenshots
 
-| Today | Bible Reader | Church Fathers Commentary |
+| Today | Bible Reader | St. John Chrysostom |
 | :---: | :---: | :---: |
-| ![Today screen](docs/screenshots/today.png) | ![Bible reader](docs/screenshots/bible.png) | ![Church Fathers commentary sheet](docs/screenshots/commentary.png) |
-| Daily feast, fast, verse, and saints | Serif typography with LXX Psalms | Tap any verse for patristic notes |
+| ![Today screen](docs/screenshots/today.png) | ![Bible reader showing John 1](docs/screenshots/bible.png) | ![Commentary sheet for John 1:1](docs/screenshots/commentary.png) |
+| Daily feast, fast, verse, and saints | John 1, with a gold dot on verses that have commentary | Tap a verse to read the homily that begins there |
 
-| Prayers & Rule | Liturgical Calendar | Dark Mode |
+| Psalms (LXX) | Prayers & Rule | Dark Mode |
 | :---: | :---: | :---: |
-| ![Prayers and daily rule](docs/screenshots/prayers.png) | ![Orthodox liturgical calendar](docs/screenshots/calendar.png) | ![Dark mode](docs/screenshots/dark-mode.png) |
-| Categorized prayers & daily checklist | Old/New Calendar, Pascha & fasts | Warm obsidian theme for night reading |
+| ![Psalm 50](docs/screenshots/psalm.png) | ![Prayers and daily rule](docs/screenshots/prayers.png) | ![Psalm 50 in dark mode](docs/screenshots/dark-mode.png) |
+| Septuagint numbering with the Hebrew number | Categorized prayers and a daily checklist | Warm obsidian theme for night reading |
 
 ## Features
 
-- **Today**: Civil and church dates, Old/New Calendar switcher, feast and fasting status, saints of the day, verse of the day, and quick links to morning/evening prayers.
-- **Bible Reader**: Old Testament (Septuagint) and New Testament reader with EB Garamond serif typography, adjustable font size, LXX-to-Hebrew Psalm numbering labels, read-aloud, bookmarks, highlights, personal notes, and last-position memory.
-- **Church Fathers Commentary**: Tap any verse to open a bottom sheet with patristic commentary, bookmarking, highlight colors, and private notes.
-- **Offline Search**: Full-text scripture search backed by SQLite FTS5 on mobile and local SQLite on web.
-- **Prayer Book & Rule**: Morning, Evening, Meals, General, and Pre-Communion prayers with read-aloud, plus a customizable daily prayer rule checklist.
-- **Orthodox Calendar**: Month view with fasting and feast indicators. Computes Pascha in code using the Julian computus, supports both Revised Julian (New) and Julian (Old) calendars, and covers Great Lent, Holy Week, Bright Week, Apostles' Fast, Dormition Fast, Nativity Fast, Svyatki, one-day fasts, and Wednesday/Friday fasts.
-- **Local Reminders & Settings**: On-device morning and evening prayer notifications (Android/iOS), Light/Dark/System themes, font size controls, and live offline library counts.
+- **Today**: Civil and church dates, Old/New Calendar switch, feast and fasting status, saints of the day, verse of the day, and shortcuts to morning and evening prayers.
+- **Bible Reader**: The full Orthodox Bible: 52 Old Testament books from Brenton's Septuagint, including the deuterocanon, and the 27 New Testament books from the World English Bible. EB Garamond text, adjustable font size, LXX Psalm numbering with Hebrew equivalents, read-aloud, bookmarks, highlights, notes, and last-position memory.
+- **St. John Chrysostom**: Tap a verse to open his homily on that passage, with bookmark, highlight, and note actions. Commentary covers Matthew, John, Acts, the letters of Paul, and Hebrews. Other books show a short note instead.
+- **Offline Search**: Full-text search on Android and iOS (SQLite FTS5). The web build searches by substring, because sql.js does not include FTS5.
+- **Prayer Book & Rule**: Morning, evening, meal, general, and communion prayers with read-aloud, plus a daily prayer rule checklist.
+- **Orthodox Calendar**: Month view with fasting and feast indicators, Pascha computed in code, and both Revised Julian (New) and Julian (Old) calendars.
+- **Settings**: Light, dark, or system theme, font size, Old/New Calendar, local morning and evening reminders on Android and iOS, and offline library counts.
+
+Personal data stays on the device in AsyncStorage, separate from the content database.
 
 ## Tech Stack
 
-- **Framework**: Expo SDK 58, React Native, TypeScript (strict), Expo Router
-- **Database**: `expo-sqlite` on Android/iOS, `sql.js` (WASM) on Web/PWA — both reading the same bundled `nepsis.db`
-- **Device Features**: `expo-notifications`, `expo-speech`, `@react-native-async-storage/async-storage`
-- **Typography**: EB Garamond (scripture and prayers) and Inter (UI)
-- **Testing**: Vitest unit tests for the Orthodox liturgical calendar engine
+- Expo SDK 58, React Native, TypeScript, Expo Router
+- `expo-sqlite` on Android/iOS and `sql.js` on the web, both reading the same `nepsis.db`
+- `expo-notifications`, `expo-speech`, AsyncStorage
+- EB Garamond and Inter
+- Vitest tests for the calendar
 
 ## Running Locally
 
 ```bash
 npm install
-npm run build:stub-db   # Generates assets/db/nepsis.db and public/nepsis.db
-npm test                # Runs Orthodox calendar unit tests
-npm run typecheck       # Runs strict TypeScript checks
-npm run web             # Starts Expo Web in the browser
-npm start               # Starts Expo for Expo Go on Android/iOS
+npm test          # calendar unit tests
+npm run typecheck
+npm run web       # browser
+npm start         # Expo Go on Android/iOS
 ```
 
-To swap in the full content database once built:
+The full content database is already included. To replace it with a rebuilt one:
 
 ```bash
 npm run swap:db -- /path/to/nepsis.db
@@ -51,13 +52,16 @@ npm run swap:db -- /path/to/nepsis.db
 
 ## Content & Licensing
 
-Nepsis ships with a small public-domain stub database (`scripts/build-stub-db.py`) matching the production schema. Full content builds use verified public-domain sources only (Brenton's Septuagint, KJV/WEB, Schaff's Ante-Nicene and Nicene/Post-Nicene Fathers, and public-domain Orthodox prayer translations). See `docs/CONTENT.md` and `docs/RELEASE.md` once added from the content pipeline for source provenance and licensing notes.
+All bundled texts are public domain: Brenton's Septuagint (1851), the World English Bible, St. John Chrysostom from Schaff's Nicene and Post-Nicene Fathers, and prayers from Hapgood's Service Book (1906), the Apostolic Constitutions, and Brenton. Sources, licenses, and rebuild steps are in [docs/CONTENT.md](docs/CONTENT.md).
+
+## Release
+
+Free release options are a direct Android APK, F-Droid, and a web app/PWA. See [docs/RELEASE.md](docs/RELEASE.md), including notes on Firebase in `expo-notifications` and Android developer verification.
 
 ## Roadmap
 
-- Swap in full `nepsis.db` (complete Orthodox Bible, expanded Church Fathers commentary, full daily Synaxarion saints list)
-- Release signed Android APK via GitHub Releases and F-Droid
-- Deploy static Web/PWA build for iPhone and desktop users
-- Later (v2): Offline OpenStreetMap Orthodox parish finder, downloadable patristic text packs, optional audio recordings
+- Adopt content database schema v2 when it is ready
+- Signed Android APK on GitHub Releases, and a static web/PWA deployment
+- Later: offline parish finder from OpenStreetMap, optional audio recordings
 
-For complete setup, architecture, calendar math, database instructions, and free release steps, see [BUILD_PLAN.md](BUILD_PLAN.md).
+For setup, architecture, calendar math, and database details, see [BUILD_PLAN.md](BUILD_PLAN.md).

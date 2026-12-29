@@ -1,1 +1,1 @@
-export { db } from './driver.native';
+export * from './driver.native';

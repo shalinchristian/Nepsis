@@ -9,7 +9,6 @@
     "web": "expo start --web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build:stub-db": "python3 scripts/build-stub-db.py",
     "swap:db": "node scripts/swap-db.js"
   },
   "dependencies": {

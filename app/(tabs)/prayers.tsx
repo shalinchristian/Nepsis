@@ -14,6 +14,7 @@ import { useApp } from '../../src/context/AppContext';
 import { db, type Prayer, type PrayerCategory } from '../../src/db/database';
 import { dateToSimple, getKeyForDate } from '../../src/calendar/orthodoxCalendar';
 import { FONTS, RADII, SPACING } from '../../src/theme/tokens';
+import { shortPrayerSource } from '../../src/utils/prayerSource';
 
 const CATEGORIES: { key: PrayerCategory; label: string }[] = [
   { key: 'morning', label: 'Morning' },
@@ -36,6 +37,8 @@ export default function PrayersScreen() {
 
   const [category, setCategory] = useState<PrayerCategory>('morning');
   const [prayers, setPrayers] = useState<Prayer[]>([]);
+  const [availableCategories, setAvailableCategories] =
+    useState<{ key: PrayerCategory; label: string }[]>(CATEGORIES);
   const [addingRule, setAddingRule] = useState(false);
   const [newRuleText, setNewRuleText] = useState('');
 
@@ -47,6 +50,25 @@ export default function PrayersScreen() {
       setCategory(params.cat as PrayerCategory);
     }
   }, [params.cat]);
+
+  // Only show categories that actually contain prayers.
+  useEffect(() => {
+    let alive = true;
+    Promise.all(
+      CATEGORIES.map(async (c) => ({ ...c, count: (await db.getPrayersByCategory(c.key)).length }))
+    ).then((rows) => {
+      if (!alive) return;
+      const nonEmpty = rows.filter((r) => r.count > 0).map(({ key, label }) => ({ key, label }));
+      setAvailableCategories(nonEmpty);
+      if (nonEmpty.length > 0 && !nonEmpty.some((c) => c.key === category)) {
+        setCategory(nonEmpty[0].key);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -191,7 +213,7 @@ export default function PrayersScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.catRow}
         >
-          {CATEGORIES.map((c) => {
+          {availableCategories.map((c) => {
             const active = category === c.key;
             return (
               <Pressable
@@ -240,7 +262,7 @@ export default function PrayersScreen() {
                   {p.text.replace(/\n+/g, ' ')}
                 </Text>
                 <Text style={[styles.prayerSource, { color: colors.textMuted }]}>
-                  {p.source}
+                  {shortPrayerSource(p.source)}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />

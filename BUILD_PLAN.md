@@ -21,7 +21,7 @@ If you know Angular and TypeScript, Expo + React Native will feel familiar once 
 
 ## 2. Local Setup (From Scratch on Your Computer)
 
-1. Install **Node.js 20+** (LTS) and **Python 3.10+** (only needed if you rebuild the stub DB).
+1. Install **Node.js 20+** (LTS) and **Python 3.10+** (only needed to rebuild the content DB).
 2. Clone the repository and install dependencies:
    ```bash
    git clone https://github.com/shalinchristian/Nepsis.git
@@ -62,10 +62,14 @@ Nepsis/
 │   ├── components/
 │   │   ├── BookChapterPickerModal.tsx
 │   │   ├── FastingBadge.tsx
-│   │   └── VerseSheetModal.tsx   # Verse actions + Church Fathers commentary sheet
+│   │   ├── VerseSheetModal.tsx   # Verse actions + St. John Chrysostom sheet
+│   │   ├── CommentaryCard.tsx    # One homily, with preview and context note
+│   │   └── VerseText.tsx         # Verse text with lettered sub-verse markers
 │   ├── context/
 │   │   └── AppContext.tsx        # Global state (theme, settings, bookmarks, notes, rule)
 │   ├── db/
+│   │   ├── contentRepository.ts  # ALL content SQL; change here to adopt schema v2
+│   │   └── bookCodes.ts          # Stable book codes (GEN, PSA, MAT…) for user data
 │   │   ├── types.ts              # TypeScript interfaces for all SQLite tables
 │   │   ├── database.ts           # Public DB entrypoint
 │   │   ├── driver.ts             # TypeScript type bridge
@@ -85,9 +89,11 @@ Nepsis/
 │   ├── nepsis.db                 # Identical SQLite database for Web / PWA
 │   └── sql-wasm.wasm             # SQLite WebAssembly runtime for Web / PWA
 ├── scripts/
-│   ├── build-stub-db.py          # Generates small public-domain stub DB
+│   ├── build_db.py               # Rebuilds nepsis.db from public-domain sources
 │   └── swap-db.js                # One-command DB swapper (assets/db + public)
 ├── docs/
+│   ├── CONTENT.md                # Content sources, licenses, rebuild steps
+│   ├── RELEASE.md                # Free release steps (APK, F-Droid, PWA)
 │   └── screenshots/              # Phone screenshots shown in README.md
 ├── app.json                      # Expo app config, package IDs, plugins
 ├── metro.config.js               # Registers .db and .wasm as bundleable assets
@@ -112,19 +118,25 @@ fixed_feasts(month, day, name, rank 'great'|'major'|'minor')  -- church calendar
 saints(month, day, name)                                     -- church calendar dates
 ```
 
-### Swapping in the Full Content Database
+### Content Database and Updates
 
-When Ben's content build finishes (or whenever you rebuild `nepsis.db` from the content scripts), swap it in with one command:
+The full content database (79 books, 36,260 verses) is bundled. To replace it:
 
 ```bash
 npm run swap:db -- /path/to/nepsis.db
 ```
 
-This copies the file to both `assets/db/nepsis.db` (native) and `public/nepsis.db` (web).
+This checks the required tables and copies the file to `assets/db/nepsis.db` (native) and `public/nepsis.db` (web).
 
-> **Important on Native Upgrades:** `src/db/driver.native.ts` copies `nepsis.db` into the device's `SQLite/` folder if it does not already exist. If you ship an updated `nepsis.db` in a later app version, either uninstall/reinstall during testing or add a simple DB version check in `driver.native.ts` (e.g. store `DB_VERSION = '2'` in AsyncStorage and overwrite `targetPath` when the version increases).
+**Native updates:** on launch, `src/db/driver.native.ts` reads the content version of the bundled file. If the database has a `meta(schema_version, content_version)` table, that value is used; otherwise `FALLBACK_CONTENT_VERSION` in `src/db/contentRepository.ts` is used. If it differs from the version recorded next to the installed copy, the bundled file is copied again. If you ship new content without a `meta` table, bump `FALLBACK_CONTENT_VERSION`.
 
-For full content source URLs, licenses, and rebuild scripts, refer to `docs/CONTENT.md` and `docs/RELEASE.md` once copied from the content repository (`/workspace/nepsis-content/docs/`).
+**User data** (bookmarks, highlights, notes, prayer rule, reading position, settings) is stored in AsyncStorage, never in `nepsis.db`. Verses are keyed by stable book code such as `JHN:1:1`, so renumbered book ids in a new database do not break saved data.
+
+**Schema v2:** all content queries are in `src/db/contentRepository.ts`. It detects optional v2 features at runtime: `books.code`, `verses.suffix`, the v2 commentary columns (`start_chapter`, `start_verse`, `end_chapter`, `end_verse`, `homily`, shown as "Homily begins at …"), and `verified` on saints and fixed feasts (unverified rows hidden). When v2 splits Ezra and Nehemiah, a saved `EZR_NEH` position is mapped by chapter.
+
+**Web search:** the sql.js build has no FTS5, so web search uses `LIKE`. The web build does not need COOP/COEP headers.
+
+Sources and licenses: [docs/CONTENT.md](docs/CONTENT.md).
 
 ### Septuagint (LXX) Psalm Numbering
 
@@ -153,6 +165,8 @@ Run `npm test` after any calendar change to verify all 22 unit tests across Pasc
 ---
 
 ## 6. Releasing Nepsis for Free (Zero Cost)
+
+Full steps are in [docs/RELEASE.md](docs/RELEASE.md). Summary:
 
 ### Option A: Free Android APK — Local Build (Recommended for Zero Cost)
 
@@ -211,14 +225,13 @@ Deploy the generated `dist/` folder for free to **GitHub Pages**, **Cloudflare P
 ## 7. Feature Roadmap & Later Work
 
 ### Immediate Next Steps (v1 Polish)
-1. Swap in the full `nepsis.db` using `npm run swap:db`.
-2. Add a DB schema/version check in `src/db/driver.native.ts` so future `nepsis.db` updates overwrite older cached copies on user phones.
+1. Adopt content database schema v2 when it is ready (see section 4).
 3. Replace default Expo template icons in `assets/` with a custom minimalist Nepsis app icon and splash screen.
 4. Build and test the Android APK on a real phone (verify `expo-sqlite`, `expo-speech`, and `expo-notifications`).
 
 ### Later Features (v2 — Intentionally Excluded from v1)
 - **Offline Parish Finder**: Download OpenStreetMap places of worship tagged `denomination=orthodox` as a compressed JSON/SQLite bundle hosted on GitHub Releases, so it works offline with zero API cost.
-- **Downloadable Patristic Packs**: Keep the base APK small by hosting larger Church Fathers volumes on GitHub Releases and downloading them on demand into `FileSystem.documentDirectory`.
+- **Downloadable commentary packs**: Keep the base APK small by hosting more commentary on GitHub Releases and downloading it on demand.
 - **Audio Prayers**: Add verified public-domain or self-recorded prayer audio files (or keep on-device TTS for zero hosting cost).
 - **Optional Accounts / Cloud Sync**: Only if users later want cross-device sync for notes and bookmarks (e.g. Supabase free tier).
 - **AI Q&A**: Excluded from v1 because every query costs money and requires a server; only revisit if funded or using on-device local models.

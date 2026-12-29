@@ -16,10 +16,13 @@ import { useApp } from '../src/context/AppContext';
 import { db, type SearchHit } from '../src/db/database';
 import { FONTS, RADII, SPACING } from '../src/theme/tokens';
 import { formatChapterTitle } from '../src/utils/psalmNumbering';
+import { displayChapterTitle } from '../src/utils/scriptureText';
+import { VerseText } from '../src/components/VerseText';
+import { ezraNehemiahLabel, isEzraNehemiah } from '../src/utils/scriptureText';
 
 export default function SearchScreen() {
   const router = useRouter();
-  const { colors, setLastPosition } = useApp();
+  const { colors, books, setLastPosition } = useApp();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchHit[]>([]);
   const [searching, setSearching] = useState(false);
@@ -115,7 +118,8 @@ export default function SearchScreen() {
               <Pressable
                 key={`${hit.book_id}-${hit.chapter}-${hit.verse}-${idx}`}
                 onPress={() => {
-                  setLastPosition({ bookId: hit.book_id, chapter: hit.chapter });
+                  const hb = books.find((b) => b.id === hit.book_id);
+                  if (hb) setLastPosition({ bookCode: hb.code, chapter: hit.chapter });
                   router.back();
                 }}
                 style={[
@@ -124,9 +128,15 @@ export default function SearchScreen() {
                 ]}
               >
                 <Text style={[styles.hitRef, { color: colors.accent }]}>
-                  {formatChapterTitle(hit.book_name, hit.chapter)}:{hit.verse}
+                  {displayChapterTitle(hit.book_name, hit.chapter)}
+                  :{hit.verse}
                 </Text>
-                <Text style={[styles.hitText, { color: colors.text }]}>{hit.text}</Text>
+                <VerseText
+                  text={hit.text}
+                  markerColor={colors.gold}
+                  numberOfLines={5}
+                  style={[styles.hitText, { color: colors.text }]}
+                />
               </Pressable>
             ))}
           </>

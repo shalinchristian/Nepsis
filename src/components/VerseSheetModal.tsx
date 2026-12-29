@@ -15,6 +15,13 @@ import { useApp } from '../context/AppContext';
 import { makeVerseKey, type HighlightColor } from '../storage/userStore';
 import { FONTS, RADII, SPACING } from '../theme/tokens';
 import { formatChapterTitle } from '../utils/psalmNumbering';
+import { CommentaryCard } from './CommentaryCard';
+import { VerseText } from './VerseText';
+import {
+  ezraNehemiahLabel,
+  isEzraNehemiah,
+  isOmittedVerse,
+} from '../utils/scriptureText';
 
 interface Props {
   visible: boolean;
@@ -30,7 +37,7 @@ export function VerseSheetModal({ visible, book, verse, onClose }: Props) {
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
 
-  const key = book && verse ? makeVerseKey(book.id, verse.chapter, verse.verse) : '';
+  const key = book && verse ? makeVerseKey(book.code, verse.chapter, verse.verse) : '';
   const isBookmarked = key ? userData.bookmarks.some((b) => b.id === key) : false;
   const activeHighlight = key ? userData.highlights[key] ?? null : null;
   const existingNote = key ? userData.notes[key] ?? null : null;
@@ -55,7 +62,12 @@ export function VerseSheetModal({ visible, book, verse, onClose }: Props) {
 
   if (!book || !verse) return null;
 
-  const refTitle = `${formatChapterTitle(book.name, verse.chapter)}:${verse.verse}`;
+  const refTitle = `${
+    isEzraNehemiah(book.name)
+      ? ezraNehemiahLabel(verse.chapter)
+      : formatChapterTitle(book.name, verse.chapter)
+  }:${verse.verse}`;
+  const omitted = isOmittedVerse(verse.text);
 
   const swatches: { color: HighlightColor; fill: string; label: string }[] = [
     { color: 'gold', fill: colors.highlightGold, label: 'Gold' },
@@ -93,14 +105,26 @@ export function VerseSheetModal({ visible, book, verse, onClose }: Props) {
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            <Text
-              style={[
-                styles.verseQuote,
-                { color: colors.text, borderLeftColor: colors.accent },
-              ]}
-            >
-              {verse.text}
-            </Text>
+            {omitted ? (
+              <Text
+                style={[
+                  styles.verseQuote,
+                  styles.omittedQuote,
+                  { color: colors.textMuted, borderLeftColor: colors.borderStrong },
+                ]}
+              >
+                Omitted in this text
+              </Text>
+            ) : (
+              <VerseText
+                text={verse.text}
+                markerColor={colors.gold}
+                style={[
+                  styles.verseQuote,
+                  { color: colors.text, borderLeftColor: colors.accent },
+                ]}
+              />
+            )}
 
             {/* Action bar: Bookmark, Highlights, Note */}
             <View
@@ -112,7 +136,7 @@ export function VerseSheetModal({ visible, book, verse, onClose }: Props) {
               <Pressable
                 onPress={() =>
                   toggleBookmark({
-                    bookId: book.id,
+                    bookCode: book.code,
                     bookName: book.name,
                     chapter: verse.chapter,
                     verse: verse.verse,
@@ -147,7 +171,7 @@ export function VerseSheetModal({ visible, book, verse, onClose }: Props) {
                       key={s.color}
                       onPress={() =>
                         setHighlight(
-                          book.id,
+                          book.code,
                           verse.chapter,
                           verse.verse,
                           selected ? null : s.color
@@ -220,7 +244,7 @@ export function VerseSheetModal({ visible, book, verse, onClose }: Props) {
                   {existingNote && (
                     <Pressable
                       onPress={() => {
-                        deleteNote(book.id, verse.chapter, verse.verse);
+                        deleteNote(book.code, verse.chapter, verse.verse);
                         setNoteDraft('');
                         setNoteOpen(false);
                       }}
@@ -234,7 +258,7 @@ export function VerseSheetModal({ visible, book, verse, onClose }: Props) {
                   <Pressable
                     onPress={() => {
                       saveNote({
-                        bookId: book.id,
+                        bookCode: book.code,
                         bookName: book.name,
                         chapter: verse.chapter,
                         verse: verse.verse,
@@ -254,7 +278,7 @@ export function VerseSheetModal({ visible, book, verse, onClose }: Props) {
             {/* Church Fathers Commentary */}
             <View style={styles.commentarySection}>
               <Text style={[styles.sectionKicker, { color: colors.textMuted }]}>
-                CHURCH FATHERS COMMENTARY
+                ST. JOHN CHRYSOSTOM
               </Text>
 
               {loading ? (
@@ -267,30 +291,20 @@ export function VerseSheetModal({ visible, book, verse, onClose }: Props) {
                   ]}
                 >
                   <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                    No patristic commentary is indexed for this verse yet. Verses marked
-                    with a small dot have Church Fathers commentary available.
+                    {omitted
+                      ? 'This verse is not included in the text used here.'
+                      : `No commentary from St. John Chrysostom is included for ${book.name} yet. His commentary is available for Matthew, John, Acts, the letters of Paul, and Hebrews.`}
                   </Text>
                 </View>
               ) : (
-                commentaries.map((c) => (
-                  <View
-                    key={c.id}
-                    style={[
-                      styles.commentaryCard,
-                      { backgroundColor: colors.bg, borderColor: colors.border },
-                    ]}
-                  >
-                    <Text style={[styles.fatherName, { color: colors.gold }]}>
-                      {c.father}
-                    </Text>
-                    <Text style={[styles.workTitle, { color: colors.textMuted }]}>
-                      {c.work}
-                    </Text>
-                    <Text style={[styles.commentaryText, { color: colors.text }]}>
-                      {c.text}
-                    </Text>
-                  </View>
-                ))
+                <>
+                  <Text style={[styles.rangeNote, { color: colors.textMuted }]}>
+                    Each homily is shown for the passage where it begins.
+                  </Text>
+                  {commentaries.map((c) => (
+                    <CommentaryCard key={c.id} commentary={c} bookName={book.name} />
+                  ))}
+                </>
               )}
             </View>
           </ScrollView>
@@ -456,6 +470,15 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.serifRegular,
     fontSize: 17,
     lineHeight: 26,
+  },
+  omittedQuote: {
+    fontFamily: FONTS.serifItalic,
+  },
+  rangeNote: {
+    fontFamily: FONTS.sansRegular,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: -4,
   },
   emptyBox: {
     borderRadius: RADII.md,

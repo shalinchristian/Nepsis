@@ -26,9 +26,9 @@ interface AppContextValue {
   updateSettings: (patch: Partial<UserSettings>) => void;
   setLastPosition: (pos: ReadingPosition) => void;
   toggleBookmark: (item: Omit<Bookmark, 'id' | 'createdAt'>) => void;
-  setHighlight: (bookId: number, chapter: number, verse: number, color: HighlightColor | null) => void;
+  setHighlight: (bookCode: string, chapter: number, verse: number, color: HighlightColor | null) => void;
   saveNote: (item: Omit<VerseNote, 'id' | 'updatedAt'>) => void;
-  deleteNote: (bookId: number, chapter: number, verse: number) => void;
+  deleteNote: (bookCode: string, chapter: number, verse: number) => void;
   togglePrayerRuleItem: (dateKey: string, itemId: string) => void;
   addPrayerRuleItem: (title: string) => void;
   removePrayerRuleItem: (itemId: string) => void;
@@ -54,10 +54,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
         // Ensure lastPosition points to a valid book in the loaded DB
         let pos = loadedUser.lastPosition;
-        if (loadedBooks.length > 0 && !loadedBooks.some((b) => b.id === pos.bookId)) {
-          const fallback = loadedBooks.find((b) => b.name === 'John') ?? loadedBooks[0];
-          const chaps = await db.getAvailableChapters(fallback.id);
-          pos = { bookId: fallback.id, chapter: chaps[0] ?? 1 };
+        if (loadedBooks.length > 0 && !loadedBooks.some((b) => b.code === pos.bookCode)) {
+          // v2 splits the combined Ezra–Nehemiah book; map it by chapter.
+          if (
+            pos.bookCode === 'EZR_NEH' &&
+            loadedBooks.some((b) => b.code === 'EZR') &&
+            loadedBooks.some((b) => b.code === 'NEH')
+          ) {
+            pos =
+              pos.chapter >= 11
+                ? { bookCode: 'NEH', chapter: pos.chapter - 10 }
+                : { bookCode: 'EZR', chapter: pos.chapter };
+          } else {
+            const fallback = loadedBooks.find((b) => b.name === 'John') ?? loadedBooks[0];
+            const chaps = await db.getAvailableChapters(fallback.id);
+            pos = { bookCode: fallback.code, chapter: chaps[0] ?? 1 };
+          }
         }
 
         setUserData({ ...loadedUser, lastPosition: pos });
@@ -105,7 +117,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const toggleBookmark = useCallback(
     (item: Omit<Bookmark, 'id' | 'createdAt'>) => {
-      const id = makeVerseKey(item.bookId, item.chapter, item.verse);
+      const id = makeVerseKey(item.bookCode, item.chapter, item.verse);
       persist((prev) => {
         const exists = prev.bookmarks.some((b) => b.id === id);
         const bookmarks = exists
@@ -118,8 +130,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setHighlight = useCallback(
-    (bookId: number, chapter: number, verse: number, color: HighlightColor | null) => {
-      const id = makeVerseKey(bookId, chapter, verse);
+    (bookCode: string, chapter: number, verse: number, color: HighlightColor | null) => {
+      const id = makeVerseKey(bookCode, chapter, verse);
       persist((prev) => {
         const next = { ...prev.highlights };
         if (color === null) {
@@ -135,7 +147,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const saveNote = useCallback(
     (item: Omit<VerseNote, 'id' | 'updatedAt'>) => {
-      const id = makeVerseKey(item.bookId, item.chapter, item.verse);
+      const id = makeVerseKey(item.bookCode, item.chapter, item.verse);
       const trimmed = item.note.trim();
       persist((prev) => {
         const next = { ...prev.notes };
@@ -151,8 +163,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const deleteNote = useCallback(
-    (bookId: number, chapter: number, verse: number) => {
-      const id = makeVerseKey(bookId, chapter, verse);
+    (bookCode: string, chapter: number, verse: number) => {
+      const id = makeVerseKey(bookCode, chapter, verse);
       persist((prev) => {
         const next = { ...prev.notes };
         delete next[id];

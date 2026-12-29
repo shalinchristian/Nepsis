@@ -18,17 +18,26 @@ import { VerseSheetModal } from '../../src/components/VerseSheetModal';
 import { speakText, stopSpeaking } from '../../src/services/speech';
 import { FONTS, RADII, SPACING } from '../../src/theme/tokens';
 import { formatChapterTitle, isPsalmsBook, lxxToHebrewPsalm } from '../../src/utils/psalmNumbering';
+import { VerseText } from '../../src/components/VerseText';
+import {
+  ezraNehemiahLabel,
+  isEzraNehemiah,
+  isOmittedVerse,
+  NEHEMIAH_START_CHAPTER,
+  plainVerseText,
+} from '../../src/utils/scriptureText';
 
 export default function BibleScreen() {
   const router = useRouter();
   const { colors, books, userData, setLastPosition, updateSettings } = useApp();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  const { bookId, chapter } = userData.lastPosition;
+  const { bookCode, chapter } = userData.lastPosition;
   const currentBook = useMemo(
-    () => books.find((b) => b.id === bookId) ?? books[0] ?? null,
-    [books, bookId]
+    () => books.find((b) => b.code === bookCode) ?? books[0] ?? null,
+    [books, bookCode]
   );
+  const bookId = currentBook?.id ?? 0;
 
   const [verses, setVerses] = useState<Verse[]>([]);
   const [availableChapters, setAvailableChapters] = useState<number[]>([]);
@@ -89,7 +98,10 @@ export default function BibleScreen() {
       return;
     }
     if (verses.length === 0) return;
-    const text = verses.map((v) => v.text).join(' ');
+    const text = verses
+      .filter((v) => !isOmittedVerse(v.text))
+      .map((v) => plainVerseText(v.text))
+      .join(' ');
     setSpeaking(true);
     speakText(text, () => setSpeaking(false));
   };
@@ -101,7 +113,7 @@ export default function BibleScreen() {
 
   const getHighlightBg = (v: Verse): string | undefined => {
     if (!currentBook) return undefined;
-    const k = makeVerseKey(currentBook.id, v.chapter, v.verse);
+    const k = makeVerseKey(currentBook.code, v.chapter, v.verse);
     const hl = userData.highlights[k];
     if (hl === 'gold') return colors.highlightGold;
     if (hl === 'burgundy') return colors.highlightBurgundy;
@@ -109,8 +121,11 @@ export default function BibleScreen() {
     return undefined;
   };
 
+  const isEzraNeh = currentBook ? isEzraNehemiah(currentBook.name) : false;
   const headerTitle = currentBook
-    ? formatChapterTitle(currentBook.name, chapter)
+    ? isEzraNeh
+      ? `${ezraNehemiahLabel(chapter)}`
+      : formatChapterTitle(currentBook.name, chapter)
     : 'Bible';
 
   return (
@@ -198,6 +213,20 @@ export default function BibleScreen() {
               <Text style={[styles.chapterHeading, { color: colors.text }]}>
                 {headerTitle}
               </Text>
+              {isEzraNeh && (
+                <Text style={[styles.lxxHint, { color: colors.textMuted }]}>
+                  {chapter < NEHEMIAH_START_CHAPTER
+                    ? `Ezra ${chapter}, printed as chapter ${chapter} of Ezra and Nehemiah.`
+                    : `Nehemiah ${chapter - NEHEMIAH_START_CHAPTER + 1}, printed as chapter ${chapter} of Ezra and Nehemiah.`}
+                </Text>
+              )}
+              {chapter === NEHEMIAH_START_CHAPTER && isEzraNeh && (
+                <View style={[styles.sectionDivider, { borderColor: colors.border }]}>
+                  <Text style={[styles.sectionDividerText, { color: colors.gold }]}>
+                    THE BOOK OF NEHEMIAH
+                  </Text>
+                </View>
+              )}
               {isPsalmsBook(currentBook.name) && lxxToHebrewPsalm(chapter) && (
                 <Text style={[styles.lxxHint, { color: colors.textMuted }]}>
                   Septuagint Psalm {chapter} corresponds to Hebrew/KJV Psalm{' '}
@@ -205,7 +234,9 @@ export default function BibleScreen() {
                 </Text>
               )}
               <Text style={[styles.tapHint, { color: colors.textMuted }]}>
-                Tap any verse for Church Fathers commentary, bookmarks, or notes.
+                {verses.some((v) => commentaryVerseSet.has(v.verse))
+                  ? "Tap any verse for St. John Chrysostom's commentary, bookmarks, or notes. A gold dot marks verses with commentary."
+                  : 'Tap any verse to bookmark, highlight, or add a note.'}
               </Text>
             </View>
           )}
@@ -214,11 +245,11 @@ export default function BibleScreen() {
           <View style={styles.verseList}>
             {verses.map((v) => {
               const key = currentBook
-                ? makeVerseKey(currentBook.id, v.chapter, v.verse)
+                ? makeVerseKey(currentBook.code, v.chapter, v.verse)
                 : '';
               const hasBookmark = userData.bookmarks.some((b) => b.id === key);
               const hasNote = Boolean(userData.notes[key]);
-              const hasCommentary = commentaryVerseSet.has(v.verse);
+              const hasCommentary = commentaryVerseSet.has(v.verse) && !isOmittedVerse(v.text);
               const hlBg = getHighlightBg(v);
 
               return (
@@ -253,14 +284,25 @@ export default function BibleScreen() {
                       )}
                     </View>
                   </View>
-                  <Text
-                    style={[
-                      styles.verseText,
-                      { color: colors.text, fontSize, lineHeight },
-                    ]}
-                  >
-                    {v.text}
-                  </Text>
+                  {isOmittedVerse(v.text) ? (
+                    <Text
+                      style={[
+                        styles.omittedText,
+                        { color: colors.textMuted, fontSize: Math.round(fontSize * 0.85) },
+                      ]}
+                    >
+                      Omitted in this text
+                    </Text>
+                  ) : (
+                    <VerseText
+                      text={v.text}
+                      markerColor={colors.gold}
+                      style={[
+                        styles.verseText,
+                        { color: colors.text, fontSize, lineHeight },
+                      ]}
+                    />
+                  )}
                 </Pressable>
               );
             })}
@@ -273,7 +315,7 @@ export default function BibleScreen() {
                 disabled={prevChapter === null}
                 onPress={() => {
                   if (prevChapter !== null) {
-                    setLastPosition({ bookId: currentBook.id, chapter: prevChapter });
+                    setLastPosition({ bookCode: currentBook.code, chapter: prevChapter });
                   }
                 }}
                 style={[
@@ -295,7 +337,7 @@ export default function BibleScreen() {
                 disabled={nextChapter === null}
                 onPress={() => {
                   if (nextChapter !== null) {
-                    setLastPosition({ bookId: currentBook.id, chapter: nextChapter });
+                    setLastPosition({ bookCode: currentBook.code, chapter: nextChapter });
                   }
                 }}
                 style={[
@@ -321,7 +363,10 @@ export default function BibleScreen() {
         visible={pickerOpen}
         currentBookId={bookId}
         currentChapter={chapter}
-        onSelect={(bId, ch) => setLastPosition({ bookId: bId, chapter: ch })}
+        onSelect={(bId, ch) => {
+          const picked = books.find((b) => b.id === bId);
+          if (picked) setLastPosition({ bookCode: picked.code, chapter: ch });
+        }}
         onClose={() => setPickerOpen(false)}
       />
 
@@ -438,6 +483,21 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 3,
+  },
+  omittedText: {
+    flex: 1,
+    fontFamily: FONTS.serifItalic,
+    paddingTop: 2,
+  },
+  sectionDivider: {
+    marginTop: 10,
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
+  sectionDividerText: {
+    fontFamily: FONTS.sansSemiBold,
+    fontSize: 11,
+    letterSpacing: 1.2,
   },
   verseText: {
     flex: 1,

@@ -9,12 +9,16 @@ export interface Book {
   abbr: string;
   ord: number;
   chapters: number;
+  /** Stable book code such as GEN, PSA, MAT. Used to key user data. */
+  code: string;
 }
 
 export interface Verse {
   book_id: number;
   chapter: number;
   verse: number;
+  /** Lettered sub-verse (v2), e.g. "a" for 50a. Absent in v1, where letters are inline. */
+  suffix?: string;
   text: string;
 }
 
@@ -24,6 +28,12 @@ export interface Commentary {
   chapter: number;
   verse_start: number;
   verse_end: number;
+  /** v2 ranges can cross chapters. */
+  start_chapter?: number;
+  start_verse?: number;
+  end_chapter?: number;
+  end_verse?: number;
+  homily?: string | null;
   father: string;
   work: string;
   text: string;
@@ -57,6 +67,7 @@ export interface SearchHit {
   book_abbr: string;
   chapter: number;
   verse: number;
+  suffix?: string;
   text: string;
 }
 

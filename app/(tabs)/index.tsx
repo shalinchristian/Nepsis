@@ -21,6 +21,7 @@ import { db, type FixedFeast, type Saint, type VerseOfDay } from '../../src/db/d
 import { FastingBadge } from '../../src/components/FastingBadge';
 import { FONTS, RADII, SPACING } from '../../src/theme/tokens';
 import { formatChapterTitle } from '../../src/utils/psalmNumbering';
+import { displayChapterTitle, plainVerseText } from '../../src/utils/scriptureText';
 
 export default function TodayScreen() {
   const router = useRouter();
@@ -56,7 +57,7 @@ export default function TodayScreen() {
     };
   }, [dayInfo.churchDate.month, dayInfo.churchDate.day, daySeed]);
 
-  const lastBook = books.find((b) => b.id === userData.lastPosition.bookId);
+  const lastBook = books.find((b) => b.code === userData.lastPosition.bookCode);
   const weekdayNames = [
     'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
   ];
@@ -206,7 +207,8 @@ export default function TodayScreen() {
         {votd && (
           <Pressable
             onPress={() => {
-              setLastPosition({ bookId: votd.book_id, chapter: votd.chapter });
+              const vb = books.find((b) => b.id === votd.book_id);
+              if (vb) setLastPosition({ bookCode: vb.code, chapter: votd.chapter });
               router.push('/(tabs)/bible');
             }}
             style={[
@@ -221,10 +223,10 @@ export default function TodayScreen() {
               <Ionicons name="arrow-forward" size={16} color={colors.textMuted} />
             </View>
             <Text style={[styles.votdText, { color: colors.text }]}>
-              “{votd.text}”
+              “{plainVerseText(votd.text)}”
             </Text>
             <Text style={[styles.votdRef, { color: colors.accent }]}>
-              {formatChapterTitle(votd.book_name, votd.chapter)}:{votd.verse}
+              {displayChapterTitle(votd.book_name, votd.chapter)}:{votd.verse}
             </Text>
           </Pressable>
         )}
@@ -296,7 +298,7 @@ export default function TodayScreen() {
                   CONTINUE READING
                 </Text>
                 <Text style={[styles.continueTitle, { color: colors.text }]}>
-                  {formatChapterTitle(lastBook.name, userData.lastPosition.chapter)}
+                  {displayChapterTitle(lastBook.name, userData.lastPosition.chapter)}
                 </Text>
               </View>
             </View>

@@ -12,6 +12,11 @@ import { db, type Book, type Testament } from '../db/database';
 import { useApp } from '../context/AppContext';
 import { FONTS, RADII, SPACING } from '../theme/tokens';
 import { isPsalmsBook, lxxToHebrewPsalm } from '../utils/psalmNumbering';
+import {
+  ezraNehemiahLabel,
+  isEzraNehemiah,
+  NEHEMIAH_START_CHAPTER,
+} from '../utils/scriptureText';
 
 interface Props {
   visible: boolean;
@@ -145,6 +150,11 @@ export function BookChapterPickerModal({
                         >
                           {book.name}
                         </Text>
+                        {isEzraNehemiah(book.name) && (
+                          <Text style={[styles.bookSub, { color: colors.textMuted }]}>
+                            Ezra: chapters 1–10 · Nehemiah: chapters 11–23
+                          </Text>
+                        )}
                         {isPsalmsBook(book.name) && (
                           <Text style={[styles.bookSub, { color: colors.textMuted }]}>
                             Septuagint (LXX) numbering with Hebrew equivalents
@@ -163,6 +173,12 @@ export function BookChapterPickerModal({
             </>
           ) : (
             <ScrollView contentContainerStyle={styles.chapterGridWrap}>
+              {isEzraNehemiah(selectedBook.name) && (
+                <Text style={[styles.lxxNote, { color: colors.textSecondary }]}>
+                  Brenton prints Ezra and Nehemiah as one book. Chapters 1–10 are Ezra;
+                  Nehemiah begins at chapter 11.
+                </Text>
+              )}
               {isPsalmsBook(selectedBook.name) && (
                 <Text style={[styles.lxxNote, { color: colors.textSecondary }]}>
                   Psalms follow Septuagint (LXX) numbering. Hebrew/KJV numbers are shown
@@ -199,6 +215,18 @@ export function BookChapterPickerModal({
                       >
                         {ch}
                       </Text>
+                      {isEzraNehemiah(selectedBook.name) && (
+                        <Text
+                          style={[
+                            styles.chapterHeb,
+                            { color: active ? colors.accentText : colors.textMuted },
+                          ]}
+                        >
+                          {ch < NEHEMIAH_START_CHAPTER
+                            ? `Ezra ${ch}`
+                            : `Neh ${ch - NEHEMIAH_START_CHAPTER + 1}`}
+                        </Text>
+                      )}
                       {heb && (
                         <Text
                           style={[

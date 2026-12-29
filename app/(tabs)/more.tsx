@@ -16,6 +16,7 @@ import { formatReminderTime } from '../../src/services/notifications';
 import type { ThemeMode } from '../../src/theme/tokens';
 import { FONTS, RADII, SPACING } from '../../src/theme/tokens';
 import { formatChapterTitle } from '../../src/utils/psalmNumbering';
+import { displayChapterTitle } from '../../src/utils/scriptureText';
 
 export default function MoreScreen() {
   const router = useRouter();
@@ -259,7 +260,7 @@ export default function MoreScreen() {
               <Pressable
                 key={b.id}
                 onPress={() => {
-                  setLastPosition({ bookId: b.bookId, chapter: b.chapter });
+                  setLastPosition({ bookCode: b.bookCode, chapter: b.chapter });
                   router.push('/(tabs)/bible');
                 }}
                 style={[
@@ -268,7 +269,7 @@ export default function MoreScreen() {
                 ]}
               >
                 <Text style={[styles.savedRef, { color: colors.accent }]}>
-                  {formatChapterTitle(b.bookName, b.chapter)}:{b.verse}
+                  {displayChapterTitle(b.bookName, b.chapter)}:{b.verse}
                 </Text>
                 <Text
                   style={[styles.savedExcerpt, { color: colors.textSecondary }]}
@@ -306,7 +307,7 @@ export default function MoreScreen() {
               <Pressable
                 key={n.id}
                 onPress={() => {
-                  setLastPosition({ bookId: n.bookId, chapter: n.chapter });
+                  setLastPosition({ bookCode: n.bookCode, chapter: n.chapter });
                   router.push('/(tabs)/bible');
                 }}
                 style={[
@@ -315,7 +316,7 @@ export default function MoreScreen() {
                 ]}
               >
                 <Text style={[styles.savedRef, { color: colors.accent }]}>
-                  {formatChapterTitle(n.bookName, n.chapter)}:{n.verse}
+                  {displayChapterTitle(n.bookName, n.chapter)}:{n.verse}
                 </Text>
                 <Text
                   style={[styles.savedExcerpt, { color: colors.text }]}
@@ -364,7 +365,7 @@ export default function MoreScreen() {
           )}
           <Text style={[styles.aboutText, { color: colors.textSecondary }]}>
             Nepsis runs 100% offline with no accounts, tracking, or servers. Scripture
-            and Church Fathers texts are sourced from verified public-domain editions.
+            and St. John Chrysostom's homilies are sourced from verified public-domain editions.
           </Text>
         </View>
       </ScrollView>
